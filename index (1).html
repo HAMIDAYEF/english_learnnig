@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌍 Quiz World</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height:100%; overflow:hidden; margin:0; padding:0; font-family:'Nunito',sans-serif; }
+
+    /* PAGE SYSTEM */
+    .page {
+      position:fixed; inset:0; display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      padding:clamp(0.5rem,2vh,1.2rem) 1rem; gap:clamp(0.3rem,1.2vh,0.8rem);
+      opacity:0; pointer-events:none;
+      transition:opacity 0.28s ease, transform 0.28s ease;
+      transform:translateY(16px); overflow:hidden;
+    }
+    .page.active { opacity:1; pointer-events:all; transform:translateY(0); }
+
+    /* HOME */
+    #page-home { background:#FFFBF0; }
+    .top-badge {
+      font-family:'Fredoka One',cursive; font-size:clamp(0.72rem,1.8vw,0.88rem);
+      background:#222; color:#FFD93D; padding:5px 20px; border-radius:999px;
+      letter-spacing:1.5px; text-transform:uppercase;
+    }
+    .menu-title {
+      font-family:'Fredoka One',cursive; font-size:clamp(2rem,6vw,3.4rem);
+      color:#222; line-height:1.05; text-align:center; margin:0;
+    }
+    .menu-subtitle { font-size:clamp(0.85rem,2vw,1rem); color:#AAA; text-align:center; margin:0; }
+    .cards-grid {
+      display:flex; flex-wrap:wrap; justify-content:center;
+      gap:clamp(10px,2vw,18px); width:100%; max-width:780px;
+      margin-top:clamp(0.2rem,0.8vh,0.6rem);
+    }
+    .quiz-card {
+      text-decoration:none; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:8px;
+      width:clamp(120px,22vw,210px); padding:clamp(1rem,2.5vh,1.6rem) 1rem;
+      border-radius:24px; border:3.5px solid #222; cursor:pointer;
+      transition:transform 0.15s cubic-bezier(.34,1.56,.64,1), box-shadow 0.15s;
+    }
+    .quiz-card:hover  { transform:translateY(-5px) scale(1.03); }
+    .quiz-card:active { transform:translateY(2px)  scale(0.98); }
+    .card-animals { background:#FFF5E6; box-shadow:5px 5px 0 #FF6B6B; }
+    .card-fruits  { background:#F0FFF4; box-shadow:5px 5px 0 #38A169; }
+    .card-veggies { background:#F5F0FF; box-shadow:5px 5px 0 #6B46C1; }
+    .card-school  { background:#EFF6FF; box-shadow:5px 5px 0 #1D4ED8; }
+    .card-clothes { background:#FFF0F6; box-shadow:5px 5px 0 #D53F8C; }
+    .card-colors  { background:#FFFBEB; box-shadow:5px 5px 0 #D97706; }
+    .card-animals:hover { box-shadow:9px 9px 0 #FF6B6B; } .card-animals:active { box-shadow:2px 2px 0 #FF6B6B; }
+    .card-fruits:hover  { box-shadow:9px 9px 0 #38A169; } .card-fruits:active  { box-shadow:2px 2px 0 #38A169; }
+    .card-veggies:hover { box-shadow:9px 9px 0 #6B46C1; } .card-veggies:active { box-shadow:2px 2px 0 #6B46C1; }
+    .card-school:hover  { box-shadow:9px 9px 0 #1D4ED8; } .card-school:active  { box-shadow:2px 2px 0 #1D4ED8; }
+    .card-clothes:hover { box-shadow:9px 9px 0 #D53F8C; } .card-clothes:active { box-shadow:2px 2px 0 #D53F8C; }
+    .card-colors:hover  { box-shadow:9px 9px 0 #D97706; } .card-colors:active  { box-shadow:2px 2px 0 #D97706; }
+    .card-emoji { font-size:clamp(2.2rem,5vw,3rem); line-height:1; }
+    .card-label { font-family:'Fredoka One',cursive; font-size:clamp(1rem,2.5vw,1.3rem); color:#222; margin:0; }
+    .card-desc  { font-size:clamp(0.65rem,1.4vw,0.8rem); color:#999; text-align:center; margin:0; line-height:1.4; }
+    .card-pill  { font-family:'Fredoka One',cursive; font-size:0.68rem; padding:3px 12px; border-radius:999px; border:2px solid #222; margin-top:2px; }
+    .card-animals .card-pill { background:#FF6B6B; color:#fff; }
+    .card-fruits  .card-pill { background:#38A169; color:#fff; }
+    .card-veggies .card-pill { background:#6B46C1; color:#fff; }
+    .card-school  .card-pill { background:#1D4ED8; color:#fff; }
+    .card-clothes .card-pill { background:#D53F8C; color:#fff; }
+    .card-colors  .card-pill { background:#D97706; color:#fff; }
+    .footer-note { font-size:clamp(0.65rem,1.3vw,0.78rem); color:#CCC; text-align:center; margin:0; }
+
+    /* QUIZ PAGE */
+    #page-quiz { background:#FFFBF0; }
+    .back-btn {
+      position:fixed; top:clamp(10px,2vh,18px); left:clamp(10px,2vw,20px);
+      font-family:'Fredoka One',cursive; font-size:clamp(0.78rem,1.8vw,0.92rem);
+      background:#fff; border:2.5px solid #222; border-radius:999px;
+      padding:5px 16px; cursor:pointer; text-decoration:none;
+      transition:transform 0.12s, box-shadow 0.12s; z-index:200;
+    }
+    .back-btn:hover { transform:translateY(-2px); }
+    .back-btn:active { transform:translateY(1px); }
+    .quiz-title { font-family:'Fredoka One',cursive; font-size:clamp(1.4rem,3.5vw,2rem); line-height:1; margin:0; }
+    .quiz-subtitle { font-size:clamp(0.72rem,1.6vw,0.9rem); margin:0; }
+    .score-bar { display:flex; gap:8px; align-items:center; }
+    .dot {
+      width:clamp(10px,1.8vw,14px); height:clamp(10px,1.8vw,14px);
+      border-radius:50%; border:2px solid #DDD; background:#EEE;
+      transition:background 0.35s, border-color 0.35s, transform 0.2s;
+    }
+    .dot.correct { background:#27AE60; border-color:#27AE60; transform:scale(1.25); }
+    .dot.wrong   { background:#E74C3C; border-color:#E74C3C; }
+    .progress { max-width:400px; height:7px; border-radius:999px; background:#EEE; overflow:hidden; }
+    .progress-bar { transition:width 0.5s cubic-bezier(.34,1.56,.64,1); }
+    .image-card {
+      width:clamp(140px,27vh,230px); height:clamp(140px,27vh,230px);
+      border-radius:22px; overflow:hidden; border:4px solid #222; flex-shrink:0;
+      transition:transform 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+    .image-card.pop { transform:scale(1.07); }
+    .image-card img { width:100%; height:100%; object-fit:cover; display:block; transition:opacity 0.3s ease; }
+    .image-card img.fade { opacity:0; }
+    .word-banner {
+      display:none; align-items:center; justify-content:center; gap:10px;
+      background:#fff; border:3px solid #222; border-radius:999px; padding:7px 22px;
+    }
+    .word-banner.visible { display:flex; animation:popIn 0.4s cubic-bezier(.34,1.56,.64,1) both; }
+    .word-banner-text { font-family:'Fredoka One',cursive; font-size:clamp(1rem,2.6vw,1.3rem); letter-spacing:1px; }
+    .speak-btn {
+      width:34px; height:34px; border-radius:50%; border:2px solid #222;
+      display:flex; align-items:center; justify-content:center;
+      cursor:pointer; font-size:0.95rem; flex-shrink:0; transition:transform 0.12s;
+    }
+    .speak-btn:hover { transform:scale(1.15); } .speak-btn:active { transform:scale(0.9); }
+    @keyframes pulse-ring {
+      0%   { box-shadow:0 0 0 0 rgba(0,0,0,0.25); }
+      70%  { box-shadow:0 0 0 9px rgba(0,0,0,0); }
+      100% { box-shadow:0 0 0 0 rgba(0,0,0,0); }
+    }
+    .speak-btn.speaking { animation:pulse-ring 0.8s ease infinite; }
+    .question-text { font-family:'Fredoka One',cursive; font-size:clamp(1rem,2.6vw,1.35rem); color:#333; text-align:center; margin:0; }
+    .btn-grid { display:flex; flex-direction:column; gap:clamp(7px,1.4vh,13px); width:100%; max-width:390px; }
+    .ans-btn {
+      font-family:'Fredoka One',cursive; font-size:clamp(0.95rem,2.4vw,1.2rem);
+      padding:clamp(9px,1.7vh,15px) 26px; border-radius:999px; border:3px solid #222;
+      cursor:pointer; outline:none; width:100%;
+      transition:transform 0.12s, box-shadow 0.12s, background 0.2s;
+    }
+    .ans-btn:hover:not(:disabled)  { transform:translateY(-3px); box-shadow:7px 7px 0 #222; }
+    .ans-btn:active:not(:disabled) { transform:translateY(2px);  box-shadow:2px 2px 0 #222; }
+    .ans-btn:disabled { cursor:default; }
+    .ans-btn.correct-highlight { outline:4px solid #27AE60; outline-offset:2px; }
+    .ans-btn.wrong-highlight   { background:#FFCDD2 !important; color:#C62828 !important; outline:4px solid #E74C3C; outline-offset:2px; }
+    .feedback {
+      font-family:'Fredoka One',cursive; font-size:clamp(0.95rem,2.2vw,1.3rem);
+      text-align:center; min-height:1.6rem; margin:0; animation:fadeUp 0.3s ease both;
+    }
+    .feedback.ok  { color:#27AE60; } .feedback.err { color:#E74C3C; }
+    .next-btn {
+      font-family:'Fredoka One',cursive; font-size:clamp(0.9rem,2vw,1.05rem);
+      padding:clamp(9px,1.4vh,13px) 42px; border-radius:999px; border:3px solid #222;
+      background:#222; cursor:pointer;
+      transition:transform 0.12s, box-shadow 0.12s;
+      animation:popIn 0.35s cubic-bezier(.34,1.56,.64,1) both; display:none;
+    }
+    .next-btn.visible { display:inline-block; }
+    .next-btn:hover  { transform:translateY(-2px); } .next-btn:active { transform:translateY(2px); }
+
+    /* ANIMATIONS */
+    @keyframes shake {
+      0%,100% { transform:translateX(0) rotate(0deg); }
+      15% { transform:translateX(-11px) rotate(-3deg); }
+      35% { transform:translateX(11px)  rotate(3deg); }
+      55% { transform:translateX(-7px)  rotate(-1.5deg); }
+      75% { transform:translateX(7px)   rotate(1.5deg); }
+      90% { transform:translateX(-2px); }
+    }
+    @keyframes bounce {
+      0%  { transform:scale(1); } 35% { transform:scale(1.16); }
+      60% { transform:scale(0.95); }  80% { transform:scale(1.07); }
+      100%{ transform:scale(1); }
+    }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);} }
+    @keyframes popIn  { from{opacity:0;transform:scale(0.82);}to{opacity:1;transform:scale(1);} }
+    @keyframes slideUp{ from{opacity:0;transform:translateY(28px);}to{opacity:1;transform:translateY(0);} }
+    .do-shake  { animation:shake  0.52s ease; }
+    .do-bounce { animation:bounce 0.55s cubic-bezier(.34,1.56,.64,1); }
+    #page-home.active .top-badge    { animation:slideUp 0.38s ease 0.05s both; }
+    #page-home.active .menu-title   { animation:slideUp 0.38s ease 0.13s both; }
+    #page-home.active .menu-subtitle{ animation:slideUp 0.38s ease 0.19s both; }
+    #page-home.active .quiz-card:nth-child(1){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.26s both; }
+    #page-home.active .quiz-card:nth-child(2){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.34s both; }
+    #page-home.active .quiz-card:nth-child(3){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.42s both; }
+    #page-home.active .quiz-card:nth-child(4){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.50s both; }
+    #page-home.active .quiz-card:nth-child(5){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.58s both; }
+    #page-home.active .quiz-card:nth-child(6){ animation:slideUp 0.4s cubic-bezier(.34,1.56,.64,1) 0.66s both; }
+    #page-home.active .footer-note  { animation:slideUp 0.38s ease 0.74s both; }
+    .star {
+      position:fixed; pointer-events:none; font-size:1.6rem; z-index:9999;
+      animation:starFloat 0.9s ease forwards;
+    }
+    @keyframes starFloat {
+      0%  { opacity:1; transform:scale(0.5) translateY(0); }
+      60% { opacity:1; transform:scale(1.4) translateY(-65px); }
+      100%{ opacity:0; transform:scale(0.9) translateY(-115px); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HOME PAGE -->
+<div class="page active" id="page-home">
+  <div class="top-badge">Choose your quiz</div>
+  <h1 class="menu-title">Quiz World 🌍</h1>
+  <p class="menu-subtitle">Pick a category and start learning!</p>
+  <div class="cards-grid">
+    <div class="quiz-card card-animals" onclick="startQuiz('animals')">
+      <div class="card-emoji">🐾</div><p class="card-label">Animals</p>
+      <p class="card-desc">Dog, Cat, Lion<br>and more!</p><span class="card-pill">8 animals</span>
+    </div>
+    <div class="quiz-card card-fruits" onclick="startQuiz('fruits')">
+      <div class="card-emoji">🍎</div><p class="card-label">Fruits</p>
+      <p class="card-desc">Apple, Mango<br>and more!</p><span class="card-pill">10 fruits</span>
+    </div>
+    <div class="quiz-card card-veggies" onclick="startQuiz('vegetables')">
+      <div class="card-emoji">🥦</div><p class="card-label">Vegetables</p>
+      <p class="card-desc">Carrot, Broccoli<br>and more!</p><span class="card-pill">10 veggies</span>
+    </div>
+    <div class="quiz-card card-school" onclick="startQuiz('school')">
+      <div class="card-emoji">🎒</div><p class="card-label">School</p>
+      <p class="card-desc">Pencil, Ruler<br>and more!</p><span class="card-pill">14 objects</span>
+    </div>
+    <div class="quiz-card card-clothes" onclick="startQuiz('clothes')">
+      <div class="card-emoji">👗</div><p class="card-label">Clothes</p>
+      <p class="card-desc">T-Shirt, Jeans<br>and more!</p><span class="card-pill">14 items</span>
+    </div>
+    <div class="quiz-card card-colors" onclick="startQuiz('colors')">
+      <div class="card-emoji">🎨</div><p class="card-label">Colors</p>
+      <p class="card-desc">Red, Blue, Yellow<br>and more!</p><span class="card-pill">12 colors</span>
+    </div>
+  </div>
+  <p class="footer-note">5 questions per round · New set every time · 🔊 Voice feedback</p>
+</div>
+
+<!-- QUIZ PAGE -->
+<div class="page" id="page-quiz">
+  <button class="back-btn" id="back-btn" onclick="goHome()">← Menu</button>
+  <h1 class="quiz-title" id="quiz-title"></h1>
+  <p class="quiz-subtitle" id="quiz-subtitle"></p>
+  <div class="score-bar" id="score-bar"></div>
+  <div class="progress w-100" style="max-width:390px">
+    <div class="progress-bar" id="progress-fill" role="progressbar" style="width:0%"></div>
+  </div>
+  <div class="image-card" id="image-card">
+    <img id="quiz-img" src="" alt="quiz item" />
+  </div>
+  <div class="word-banner" id="word-banner">
+    <span class="word-banner-text" id="word-banner-text"></span>
+    <button class="speak-btn" id="speak-btn" onclick="repeatWord()">🔊</button>
+  </div>
+  <p class="question-text" id="question-text"></p>
+  <div class="btn-grid" id="btn-grid"></div>
+  <p class="feedback" id="feedback" style="display:none"></p>
+  <button class="next-btn" id="next-btn"></button>
+</div>
+
+<script>
+const CATEGORIES = {
+  animals:{
+    title:'🐾 Animal Quiz', subtitle:'Can you name the animal?', question:'What animal is this?',
+    bg:'#FFF5E6', accent:'#FF6B6B', btnColors:['#FF6B6B','#4ECDC4','#FFD93D'], btnText:['#fff','#fff','#333'],
+    progressGrad:'linear-gradient(90deg,#FF6B6B,#FFD93D)',
+    confetti:['#FF6B6B','#FFD93D','#4ECDC4','#A78BFA','#34D399','#FB923C'],
+    floatEmojis:['🐶','🐱','✨','🌟','🎉'],
+    pool:[
+      {word:'Dog',      options:['Cat','Dog','Rabbit'],       image:'https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=600&q=80'},
+      {word:'Cat',      options:['Dog','Cat','Lion'],         image:'https://images.unsplash.com/photo-1574158622682-e40e69881006?auto=format&fit=crop&w=600&q=80'},
+      {word:'Elephant', options:['Rhino','Hippo','Elephant'], image:'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?auto=format&fit=crop&w=600&q=80'},
+      {word:'Lion',     options:['Tiger','Lion','Cheetah'],   image:'https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=600&q=80'},
+      {word:'Penguin',  options:['Penguin','Duck','Parrot'],  image:'https://images.unsplash.com/photo-1551986782-d0169b3f8fa7?auto=format&fit=crop&w=600&q=80'},
+      {word:'Giraffe',  options:['Zebra','Giraffe','Camel'],  image:'https://images.unsplash.com/photo-1547721064-da6cfb341d50?auto=format&fit=crop&w=600&q=80'},
+      {word:'Zebra',    options:['Horse','Zebra','Donkey'],   image:'https://images.unsplash.com/photo-1534294668821-28a3054f4256?auto=format&fit=crop&w=600&q=80'},
+      {word:'Panda',    options:['Bear','Panda','Koala'],     image:'https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?auto=format&fit=crop&w=600&q=80'},
+    ]
+  },
+  fruits:{
+    title:'🍎 Fruit Quiz', subtitle:'Can you name the fruit?', question:'What fruit is this?',
+    bg:'#F0FFF4', accent:'#38A169', btnColors:['#48BB78','#ED8936','#ECC94B'], btnText:['#fff','#fff','#333'],
+    progressGrad:'linear-gradient(90deg,#38A169,#F6E05E)',
+    confetti:['#48BB78','#ECC94B','#ED8936','#FC8181','#4FD1C5','#F687B3'],
+    floatEmojis:['🍓','🍋','✨','🌟','🎉'],
+    pool:[
+      {word:'Apple',      options:['Pear','Apple','Plum'],             image:'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=600&q=80'},
+      {word:'Banana',     options:['Mango','Banana','Lemon'],          image:'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=600&q=80'},
+      {word:'Strawberry', options:['Raspberry','Strawberry','Cherry'], image:'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=600&q=80'},
+      {word:'Watermelon', options:['Melon','Watermelon','Cucumber'],   image:'https://images.unsplash.com/photo-1589984662646-e7b2e4962f18?auto=format&fit=crop&w=600&q=80'},
+      {word:'Orange',     options:['Lemon','Orange','Grapefruit'],     image:'https://images.unsplash.com/photo-1582979512210-99b6a53386f9?auto=format&fit=crop&w=600&q=80'},
+      {word:'Grapes',     options:['Blueberry','Grapes','Plum'],       image:'https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=600&q=80'},
+      {word:'Pineapple',  options:['Mango','Coconut','Pineapple'],     image:'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?auto=format&fit=crop&w=600&q=80'},
+      {word:'Lemon',      options:['Lime','Lemon','Orange'],           image:'https://images.unsplash.com/photo-1587486913049-53fc88980cfc?auto=format&fit=crop&w=600&q=80'},
+      {word:'Mango',      options:['Papaya','Mango','Peach'],          image:'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=600&q=80'},
+      {word:'Cherry',     options:['Strawberry','Cherry','Raspberry'], image:'https://images.unsplash.com/photo-1528821128474-27f963b062bf?auto=format&fit=crop&w=600&q=80'},
+    ]
+  },
+  vegetables:{
+    title:'🥦 Vegetable Quiz', subtitle:'Can you name the vegetable?', question:'What vegetable is this?',
+    bg:'#F5F0FF', accent:'#6B46C1', btnColors:['#805AD5','#48BB78','#ED8936'], btnText:['#fff','#fff','#fff'],
+    progressGrad:'linear-gradient(90deg,#6B46C1,#68D391)',
+    confetti:['#805AD5','#48BB78','#ED8936','#F687B3','#68D391','#B794F4'],
+    floatEmojis:['🥦','🥕','✨','🌟','🎉'],
+    pool:[
+      {word:'Carrot',   options:['Carrot','Parsnip','Radish'],        image:'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=600&q=80'},
+      {word:'Broccoli', options:['Broccoli','Cabbage','Cauliflower'], image:'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=600&q=80'},
+      {word:'Tomato',   options:['Apple','Tomato','Pepper'],          image:'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=600&q=80'},
+      {word:'Corn',     options:['Corn','Banana','Squash'],           image:'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=80'},
+      {word:'Pumpkin',  options:['Squash','Pumpkin','Melon'],         image:'https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=600&q=80'},
+      {word:'Cucumber', options:['Zucchini','Cucumber','Celery'],     image:'https://images.unsplash.com/photo-1604977042946-1eecc30f269e?auto=format&fit=crop&w=600&q=80'},
+      {word:'Eggplant', options:['Eggplant','Beet','Purple Pepper'],  image:'https://images.unsplash.com/photo-1659012493898-f64a90f17e8d?auto=format&fit=crop&w=600&q=80'},
+      {word:'Pepper',   options:['Tomato','Pepper','Apple'],          image:'https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?auto=format&fit=crop&w=600&q=80'},
+      {word:'Potato',   options:['Turnip','Potato','Onion'],          image:'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=600&q=80'},
+      {word:'Onion',    options:['Garlic','Onion','Turnip'],          image:'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=600&q=80'},
+    ]
+  },
+  school:{
+    title:'🎒 School Quiz', subtitle:'Can you name the school object?', question:'What school object is this?',
+    bg:'#EFF6FF', accent:'#1D4ED8', btnColors:['#1D4ED8','#0EA5E9','#6366F1'], btnText:['#fff','#fff','#fff'],
+    progressGrad:'linear-gradient(90deg,#1D4ED8,#38BDF8)',
+    confetti:['#1D4ED8','#0EA5E9','#6366F1','#F472B6','#34D399','#FBBF24'],
+    floatEmojis:['✏️','📚','✨','🌟','🎉'],
+    pool:[
+      {word:'Pencil',     options:['Pencil','Pen','Crayon'],         image:'https://images.unsplash.com/photo-1585336261022-680e295ce3fe?auto=format&fit=crop&w=600&q=80'},
+      {word:'Pen',        options:['Marker','Pen','Pencil'],         image:'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?auto=format&fit=crop&w=600&q=80'},
+      {word:'Ruler',      options:['Ruler','Eraser','Scissors'],     image:'https://images.unsplash.com/photo-1611532736597-de2d4265fba3?auto=format&fit=crop&w=600&q=80'},
+      {word:'Scissors',   options:['Scissors','Stapler','Ruler'],    image:'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=600&q=80'},
+      {word:'Eraser',     options:['Eraser','Chalk','Glue'],         image:'https://images.unsplash.com/photo-1606326608606-aa0b62935f2b?auto=format&fit=crop&w=600&q=80'},
+      {word:'Backpack',   options:['Backpack','Lunch Box','Folder'],  image:'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80'},
+      {word:'Book',       options:['Notebook','Book','Folder'],      image:'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=600&q=80'},
+      {word:'Notebook',   options:['Book','Notebook','Binder'],      image:'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=600&q=80'},
+      {word:'Glue',       options:['Tape','Glue','Marker'],          image:'https://images.unsplash.com/photo-1632685064914-32329a4df7bc?auto=format&fit=crop&w=600&q=80'},
+      {word:'Marker',     options:['Pen','Crayon','Marker'],         image:'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?auto=format&fit=crop&w=600&q=80'},
+      {word:'Compass',    options:['Compass','Ruler','Protractor'],  image:'https://images.unsplash.com/photo-1596495577886-d920f1fb7238?auto=format&fit=crop&w=600&q=80'},
+      {word:'Calculator', options:['Calculator','Clock','Computer'], image:'https://images.unsplash.com/photo-1587145820266-a5951ee6f620?auto=format&fit=crop&w=600&q=80'},
+      {word:'Globe',      options:['Ball','Globe','Clock'],          image:'https://images.unsplash.com/photo-1589519160732-57fc498494f8?auto=format&fit=crop&w=600&q=80'},
+      {word:'Stapler',    options:['Stapler','Scissors','Tape'],     image:'https://images.unsplash.com/photo-1650954316166-c3361fefcc87?auto=format&fit=crop&w=600&q=80'},
+    ]
+  },
+  clothes:{
+    title:'👗 Clothes Quiz', subtitle:'Can you name the clothing item?', question:'What clothing item is this?',
+    bg:'#FFF0F6', accent:'#D53F8C', btnColors:['#D53F8C','#F472B6','#A855F7'], btnText:['#fff','#fff','#fff'],
+    progressGrad:'linear-gradient(90deg,#D53F8C,#F472B6)',
+    confetti:['#D53F8C','#F472B6','#A855F7','#FBBF24','#34D399','#60A5FA'],
+    floatEmojis:['👗','👟','✨','🌟','🎉'],
+    pool:[
+      {word:'T-Shirt',  options:['T-Shirt','Blouse','Jacket'],    image:'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=600&q=80'},
+      {word:'Jeans',    options:['Trousers','Jeans','Shorts'],    image:'https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=600&q=80'},
+      {word:'Dress',    options:['Skirt','Dress','Blouse'],       image:'https://images.unsplash.com/photo-1572804013427-4d7ca7268217?auto=format&fit=crop&w=600&q=80'},
+      {word:'Jacket',   options:['Jacket','Coat','Hoodie'],       image:'https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=600&q=80'},
+      {word:'Sneakers', options:['Boots','Sneakers','Sandals'],   image:'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80'},
+      {word:'Hat',      options:['Hat','Cap','Helmet'],           image:'https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=600&q=80'},
+      {word:'Scarf',    options:['Tie','Scarf','Belt'],           image:'https://images.unsplash.com/photo-1520903920243-00d872a2d1c9?auto=format&fit=crop&w=600&q=80'},
+      {word:'Boots',    options:['Boots','Sneakers','Slippers'],  image:'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=600&q=80'},
+      {word:'Skirt',    options:['Dress','Skirt','Shorts'],       image:'https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=600&q=80'},
+      {word:'Hoodie',   options:['Jacket','Hoodie','Sweater'],    image:'https://images.unsplash.com/photo-1556821840-3a63f15732ce?auto=format&fit=crop&w=600&q=80'},
+      {word:'Gloves',   options:['Gloves','Mittens','Socks'],     image:'https://images.unsplash.com/photo-1574169208507-84376144848b?auto=format&fit=crop&w=600&q=80'},
+      {word:'Socks',    options:['Socks','Tights','Gloves'],      image:'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?auto=format&fit=crop&w=600&q=80'},
+      {word:'Coat',     options:['Coat','Jacket','Blazer'],       image:'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=600&q=80'},
+      {word:'Shorts',   options:['Shorts','Jeans','Skirt'],       image:'https://images.unsplash.com/photo-1591195853828-11db59a44f43?auto=format&fit=crop&w=600&q=80'},
+    ]
+  },
+  colors:{
+    title:'🎨 Colors Quiz', subtitle:'Can you name the color?', question:'What color is this?',
+    bg:'#FFFBEB', accent:'#D97706', btnColors:['#F59E0B','#3B82F6','#EF4444'], btnText:['#fff','#fff','#fff'],
+    progressGrad:'linear-gradient(90deg,#F59E0B,#EF4444,#3B82F6)',
+    confetti:['#EF4444','#F59E0B','#3B82F6','#10B981','#8B5CF6','#EC4899'],
+    floatEmojis:['🎨','🌈','✨','🌟','🎉'],
+    pool:[
+      {word:'Red',       options:['Red','Orange','Pink'],       image:'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=600&q=80'},
+      {word:'Blue',      options:['Purple','Blue','Green'],     image:'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=600&q=80'},
+      {word:'Yellow',    options:['Yellow','Orange','Green'],   image:'https://images.unsplash.com/photo-1548142813-c348350df52b?auto=format&fit=crop&w=600&q=80'},
+      {word:'Green',     options:['Blue','Green','Yellow'],     image:'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=80'},
+      {word:'Orange',    options:['Red','Yellow','Orange'],     image:'https://images.unsplash.com/photo-1557800636-894a64c1696f?auto=format&fit=crop&w=600&q=80'},
+      {word:'Purple',    options:['Purple','Blue','Pink'],      image:'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=600&q=80'},
+      {word:'Pink',      options:['Red','Pink','Purple'],       image:'https://images.unsplash.com/photo-1490750967868-88df5691cc4e?auto=format&fit=crop&w=600&q=80'},
+      {word:'White',     options:['White','Grey','Beige'],      image:'https://images.unsplash.com/photo-1550159930-40066082a4fc?auto=format&fit=crop&w=600&q=80'},
+      {word:'Black',     options:['Grey','Black','Brown'],      image:'https://images.unsplash.com/photo-1478760329108-5c3ed9d495a0?auto=format&fit=crop&w=600&q=80'},
+      {word:'Brown',     options:['Brown','Orange','Black'],    image:'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80'},
+      {word:'Grey',      options:['White','Black','Grey'],      image:'https://images.unsplash.com/photo-1557683304-673a23048d34?auto=format&fit=crop&w=600&q=80'},
+      {word:'Turquoise', options:['Turquoise','Blue','Green'],  image:'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=600&q=80'},
+    ]
+  }
+};
+
+/* STATE */
+let currentCategory=null, questions=[], currentIdx=0, answered=false, results=[], lastWords=[], currentWord='';
+const ROUND_SIZE=5;
+
+/* NAVIGATION */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+}
+function goHome(){
+  window.speechSynthesis&&window.speechSynthesis.cancel();
+  showPage('home');
+}
+
+/* START QUIZ */
+function startQuiz(cat){
+  currentCategory=cat; lastWords=[];
+  applyTheme(CATEGORIES[cat]);
+  startRound();
+  showPage('quiz');
+}
+function applyTheme(cat){
+  const page=document.getElementById('page-quiz');
+  page.style.background=cat.bg;
+  document.getElementById('quiz-title').textContent=cat.title;
+  document.getElementById('quiz-subtitle').textContent=cat.subtitle;
+  document.getElementById('question-text').textContent=cat.question;
+  const bb=document.getElementById('back-btn');
+  bb.style.color=cat.accent; bb.style.boxShadow='3px 3px 0 '+cat.accent;
+  document.getElementById('progress-fill').style.background=cat.progressGrad;
+  document.getElementById('image-card').style.boxShadow='6px 6px 0 '+cat.accent;
+  document.getElementById('word-banner-text').style.color=cat.accent;
+  document.getElementById('word-banner').style.boxShadow='4px 4px 0 '+cat.accent;
+  document.getElementById('speak-btn').style.background=cat.accent;
+  document.getElementById('quiz-subtitle').style.color=cat.accent+'99';
+  const nb=document.getElementById('next-btn');
+  nb.style.color=cat.btnColors[0]; nb.style.boxShadow='5px 5px 0 '+cat.accent;
+}
+
+/* SHUFFLE & PICK */
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function pickQuestions(){
+  const pool=CATEGORIES[currentCategory].pool;
+  const fresh=pool.filter(q=>!lastWords.includes(q.word));
+  const src=fresh.length>=ROUND_SIZE?fresh:pool;
+  const picked=shuffle(src).slice(0,ROUND_SIZE);
+  lastWords=picked.map(q=>q.word);
+  return picked;
+}
+
+/* SPEECH */
+function speak(text,rate=0.88,pitch=1.15){
+  if(!window.speechSynthesis)return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='en-US';u.rate=rate;u.pitch=pitch;u.volume=1;
+  window.speechSynthesis.speak(u);
+}
+function pronounceWord(word){
+  const btn=document.getElementById('speak-btn');
+  btn.classList.add('speaking');
+  speak(word,0.72,1.1);
+  setTimeout(()=>btn.classList.remove('speaking'),1400);
+}
+function repeatWord(){if(currentWord)pronounceWord(currentWord);}
+
+/* CONFETTI & STARS */
+function fireConfetti(){
+  const colors=CATEGORIES[currentCategory].confetti;
+  confetti({particleCount:130,spread:90,origin:{y:0.55},colors,zIndex:9999});
+  setTimeout(()=>confetti({particleCount:60,spread:120,origin:{x:0.05,y:0.6},colors,zIndex:9999}),200);
+  setTimeout(()=>confetti({particleCount:60,spread:120,origin:{x:0.95,y:0.6},colors,zIndex:9999}),380);
+}
+function spawnStars(btn){
+  const rect=btn.getBoundingClientRect();
+  const emojis=CATEGORIES[currentCategory].floatEmojis;
+  for(let i=0;i<5;i++){
+    const el=document.createElement('span');
+    el.className='star'; el.textContent=emojis[i%emojis.length];
+    el.style.left=(rect.left+rect.width/2-15+(Math.random()-0.5)*100)+'px';
+    el.style.top=(rect.top+rect.height/2+(Math.random()-0.5)*20)+'px';
+    el.style.animationDelay=(i*0.07)+'s';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),1100);
+  }
+}
+
+/* SCORE BAR */
+function renderScoreBar(){
+  const bar=document.getElementById('score-bar');
+  bar.innerHTML='';
+  questions.forEach((_,i)=>{
+    const d=document.createElement('div');
+    d.className='dot'+(results[i]===true?' correct':results[i]===false?' wrong':'');
+    bar.appendChild(d);
+  });
+}
+
+/* WORD BANNER */
+function showWordBanner(word){
+  currentWord=word;
+  document.getElementById('word-banner-text').textContent=word;
+  document.getElementById('word-banner').classList.add('visible');
+}
+function hideWordBanner(){
+  document.getElementById('word-banner').classList.remove('visible');
+  currentWord='';
+}
+
+/* RENDER */
+function renderQuestion(){
+  answered=false;
+  const q=questions[currentIdx];
+  const cat=CATEGORIES[currentCategory];
+  const img=document.getElementById('quiz-img');
+  img.classList.add('fade');
+  setTimeout(()=>{img.src=q.image;img.classList.remove('fade');},280);
+  document.getElementById('image-card').classList.remove('pop');
+  hideWordBanner();
+  const fb=document.getElementById('feedback');
+  fb.style.display='none';fb.textContent='';
+  document.getElementById('next-btn').classList.remove('visible');
+  document.getElementById('progress-fill').style.width=(currentIdx/questions.length)*100+'%';
+  renderScoreBar();
+  const grid=document.getElementById('btn-grid');
+  grid.innerHTML='';
+  q.options.forEach((opt,i)=>{
+    const btn=document.createElement('button');
+    btn.className='ans-btn';
+    btn.textContent=opt;
+    btn.style.background=cat.btnColors[i];
+    btn.style.color=cat.btnText[i];
+    btn.style.boxShadow='4px 4px 0 #222';
+    btn.addEventListener('click',()=>handleAnswer(opt,btn));
+    grid.appendChild(btn);
+  });
+}
+
+/* ANSWER */
+function handleAnswer(opt,btn){
+  if(answered)return;
+  answered=true;
+  const q=questions[currentIdx];
+  const allBtns=document.querySelectorAll('.ans-btn');
+  allBtns.forEach(b=>b.disabled=true);
+  const fb=document.getElementById('feedback');
+  fb.style.display='block';
+  if(opt===q.word){
+    results[currentIdx]=true;
+    btn.classList.add('correct-highlight','do-bounce');
+    document.getElementById('image-card').classList.add('pop');
+    fb.textContent='🎉 Great job! That is a '+q.word+'!';
+    fb.className='feedback ok';
+    fireConfetti();spawnStars(btn);
+    speak('Great job! That is a '+q.word+'!');
+    setTimeout(()=>{showWordBanner(q.word);pronounceWord(q.word);},1800);
+    btn.addEventListener('animationend',()=>btn.classList.remove('do-bounce'),{once:true});
+  }else{
+    results[currentIdx]=false;
+    btn.classList.add('wrong-highlight','do-shake');
+    fb.textContent='😬 Oops, try again!';
+    fb.className='feedback err';
+    allBtns.forEach(b=>{if(b.textContent===q.word)b.classList.add('correct-highlight');});
+    speak('Oops, try again!');
+    setTimeout(()=>{showWordBanner(q.word);pronounceWord(q.word);},1400);
+    btn.addEventListener('animationend',()=>btn.classList.remove('do-shake'),{once:true});
+  }
+  renderScoreBar();
+  const nextBtn=document.getElementById('next-btn');
+  if(currentIdx<questions.length-1){
+    nextBtn.textContent='Next →';
+    nextBtn.onclick=()=>{currentIdx++;renderQuestion();};
+  }else{
+    const score=results.filter(Boolean).length;
+    nextBtn.textContent='🏆 '+score+'/'+questions.length+' — Play again';
+    nextBtn.onclick=()=>startRound();
+    document.getElementById('progress-fill').style.width='100%';
+    setTimeout(()=>speak('Quiz done! You scored '+score+' out of '+questions.length+'. Well done!'),800);
+    setTimeout(()=>fireConfetti(),800);
+  }
+  nextBtn.classList.add('visible');
+}
+
+/* ROUND */
+function startRound(){questions=pickQuestions();currentIdx=0;results=[];renderQuestion();}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
